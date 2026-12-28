@@ -1,0 +1,1254 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>期权交互式曲线图</title>
+  <style>
+    :root {
+      --bg: #0f1117;
+      --card: #171a23;
+      --border: #2a2f3d;
+      --fg: #f3f4f6;
+      --muted: #9ca3af;
+      --primary: #3b82f6;
+      --primary-fg: #ffffff;
+      --call: #16a34a;
+      --put: #e11d48;
+      --long: #2563eb;
+      --short: #d97706;
+      --out: #059669;
+      --chart-1: #3b82f6;
+      --chart-3: #f59e0b;
+      --success: #22c55e;
+      --error: #ef4444;
+    }
+    html.light {
+      --bg: #f8fafc;
+      --card: #ffffff;
+      --border: #e2e8f0;
+      --fg: #0f172a;
+      --muted: #64748b;
+      --primary: #2563eb;
+      --primary-fg: #ffffff;
+      --call: #16a34a;
+      --put: #e11d48;
+      --long: #2563eb;
+      --short: #d97706;
+      --out: #059669;
+      --chart-1: #2563eb;
+      --chart-3: #d97706;
+      --success: #16a34a;
+      --error: #dc2626;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      padding: 18px;
+      background: var(--bg);
+      color: var(--fg);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "PingFang SC", "Microsoft YaHei", sans-serif;
+      font-size: 14px;
+      line-height: 1.5;
+      -webkit-font-smoothing: antialiased;
+    }
+    .container { max-width: 1180px; margin: 0 auto; display: flex; flex-direction: column; gap: 14px; }
+    .row-between { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; }
+    .row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+    h1 { margin: 0; font-size: 18px; font-weight: 600; }
+    h2 { margin: 0; font-size: 14px; font-weight: 600; }
+    .subtitle { margin: 2px 0 0; font-size: 12px; color: var(--muted); }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 14px 16px;
+    }
+    .segmented {
+      display: inline-flex;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 2px;
+      gap: 2px;
+    }
+    .segmented button {
+      border: none;
+      background: transparent;
+      color: var(--muted);
+      padding: 6px 14px;
+      border-radius: 6px;
+      cursor: pointer;
+      font-size: 12px;
+      font-weight: 600;
+      transition: all 0.15s;
+    }
+    .segmented button.active-call { background: var(--call); color: #fff; box-shadow: 0 1px 6px rgba(22, 163, 74, 0.35); }
+    .segmented button.active-put { background: var(--put); color: #fff; box-shadow: 0 1px 6px rgba(225, 29, 72, 0.35); }
+    .segmented button.active-long { background: var(--long); color: #fff; box-shadow: 0 1px 6px rgba(37, 99, 235, 0.35); }
+    .segmented button.active-short { background: var(--short); color: #fff; box-shadow: 0 1px 6px rgba(217, 119, 6, 0.35); }
+    .btn {
+      background: var(--card);
+      border: 1px solid var(--border);
+      color: var(--fg);
+      border-radius: 8px;
+      padding: 6px 12px;
+      font-size: 12px;
+      font-weight: 500;
+      cursor: pointer;
+      transition: border-color 0.15s;
+    }
+    .btn:hover { border-color: var(--primary); }
+    .btn:disabled { opacity: 0.4; cursor: not-allowed; }
+    .presets { display: flex; align-items: center; gap: 8px; overflow-x: auto; padding-bottom: 2px; font-size: 12px; }
+    .preset-btn {
+      flex-shrink: 0;
+      padding: 4px 10px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: var(--card);
+      color: var(--fg);
+      font-size: 12px;
+      cursor: pointer;
+    }
+    .preset-btn.featured { border-color: var(--primary); color: var(--primary); font-weight: 500; }
+    .preset-btn:hover { border-color: var(--primary); }
+    .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-variant-numeric: tabular-nums; }
+    input[type="number"] {
+      background: var(--card);
+      border: 1px solid var(--border);
+      color: var(--fg);
+      border-radius: 6px;
+      padding: 4px 8px;
+      font-size: 13px;
+      outline: none;
+    }
+    input[type="number"]:focus { border-color: var(--primary); }
+    input[type="range"] {
+      -webkit-appearance: none;
+      appearance: none;
+      height: 5px;
+      border-radius: 999px;
+      background: var(--border);
+      outline: none;
+    }
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 16px;
+      height: 16px;
+      border-radius: 50%;
+      background: var(--primary);
+      cursor: pointer;
+      border: 2px solid var(--bg);
+      box-shadow: 0 1px 4px rgba(0, 0, 0, 0.3);
+    }
+    .mini-range { height: 4px; flex: 1; }
+    .mini-range::-webkit-slider-thumb { width: 13px; height: 13px; }
+    .main-grid { display: grid; grid-template-columns: 7fr 5fr; gap: 16px; align-items: start; }
+    .canvas-wrap { position: relative; width: 100%; height: 390px; user-select: none; }
+    canvas { width: 100%; height: 100%; display: block; cursor: crosshair; border-radius: 8px; }
+    .probe-box {
+      border: 1px solid var(--border);
+      background: var(--bg);
+      border-radius: 8px;
+      padding: 10px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      font-size: 12px;
+    }
+    .lookup-grid { display: grid; grid-template-columns: repeat(6, 1fr); gap: 6px; }
+    .lookup-cell {
+      text-align: left;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--bg);
+      padding: 6px 8px;
+      cursor: pointer;
+      color: var(--fg);
+    }
+    .lookup-cell:hover, .lookup-cell.active { border-color: var(--primary); }
+    .metrics-grid {
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      gap: 8px;
+      padding-top: 10px;
+      border-top: 1px solid var(--border);
+    }
+    .metric-card {
+      text-align: left;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--bg);
+      padding: 7px 9px;
+      cursor: pointer;
+      color: var(--fg);
+    }
+    .metric-card:hover { border-color: var(--primary); }
+    .metric-card.active { border-color: var(--out); }
+    .metric-label { font-size: 11px; color: var(--muted); }
+    .metric-val { font-size: 13px; font-weight: 600; margin-top: 2px; }
+    .var-card {
+      border: 1px solid var(--border);
+      background: var(--bg);
+      border-radius: 8px;
+      padding: 9px 11px;
+      transition: border-color 0.15s;
+    }
+    .var-card.role-x { border-color: var(--primary); box-shadow: 0 0 0 1px rgba(59, 130, 246, 0.25); }
+    .var-card.role-y { border-color: var(--out); box-shadow: 0 0 0 1px rgba(5, 150, 105, 0.25); }
+    .var-card.role-auto { border-style: dashed; border-color: var(--primary); }
+    .role-badge { padding: 1px 6px; border-radius: 5px; font-size: 11px; font-weight: 600; }
+    .role-badge.x { background: var(--primary); color: #fff; }
+    .role-badge.y { background: var(--out); color: #fff; }
+    .role-badge.auto { border: 1px solid var(--primary); color: var(--primary); }
+    .role-badge.fixed { background: var(--card); border: 1px solid var(--border); color: var(--muted); font-weight: 500; }
+    .role-btn {
+      padding: 2px 8px;
+      border-radius: 5px;
+      font-size: 11px;
+      border: 1px solid var(--border);
+      background: transparent;
+      color: var(--muted);
+      cursor: pointer;
+    }
+    .role-btn:hover { color: var(--fg); border-color: var(--primary); }
+    .role-btn.on-x { background: var(--primary); color: #fff; border-color: var(--primary); font-weight: 600; }
+    .role-btn.on-y { background: var(--out); color: #fff; border-color: var(--out); font-weight: 600; }
+    .greek-pill {
+      padding: 4px 10px;
+      border-radius: 7px;
+      border: 1px solid var(--border);
+      background: var(--bg);
+      color: var(--fg);
+      font-size: 12px;
+      cursor: pointer;
+    }
+    .greek-pill:hover { border-color: var(--out); }
+    .greek-pill.active { background: var(--out); color: #fff; border-color: var(--out); font-weight: 600; }
+    .chk-label { display: inline-flex; align-items: center; gap: 5px; font-size: 12px; color: var(--muted); cursor: pointer; user-select: none; }
+    .chk-label:hover { color: var(--fg); }
+    .chk-label input { accent-color: var(--primary); }
+    .hidden { display: none !important; }
+    @media (max-width: 960px) {
+      .main-grid { grid-template-columns: 1fr; }
+      .lookup-grid { grid-template-columns: repeat(3, 1fr); }
+      .metrics-grid { grid-template-columns: repeat(2, 1fr); }
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="row-between">
+      <div>
+        <h1>期权定价与反推曲线图</h1>
+        <p class="subtitle">所有变量平铺展示：任选 1 个「输入 X」与 1 个「输出 Y」，其余变量自动固定，直接在图上拖动或拉动滑块观察变化</p>
+      </div>
+      <div class="row">
+        <div class="segmented">
+          <button id="btnCall">看涨 Call</button>
+          <button id="btnPut">看跌 Put</button>
+        </div>
+        <div class="segmented">
+          <button id="btnLong">买入 Long</button>
+          <button id="btnShort">卖出 Short</button>
+        </div>
+        <button id="btnTheme" class="btn">浅色/深色</button>
+        <button id="btnReset" class="btn">重置参数</button>
+      </div>
+    </div>
+
+    <div class="presets">
+      <span style="color:var(--muted);flex-shrink:0;">常用场景：</span>
+      <button data-preset="qqq_put_strike" class="preset-btn featured">QQQ 3天 Put (价2.4) · 波动率 → 行权价</button>
+      <button data-preset="S_to_price" class="preset-btn">标的价格 → 期权价格</button>
+      <button data-preset="V_to_sigma" class="preset-btn">期权价格 → 隐含波动率</button>
+      <button data-preset="S_to_pnl" class="preset-btn">标的价格 → 持仓盈亏</button>
+      <button data-preset="S_to_delta" class="preset-btn">标的价格 → Delta</button>
+      <button data-preset="sigma_to_T" class="preset-btn">波动率 → 剩余天数</button>
+    </div>
+
+    <div class="main-grid">
+      <div class="card" style="display:flex;flex-direction:column;gap:12px;">
+        <div class="row-between" style="font-size:12px;">
+          <div class="row">
+            <span id="chartTitleBadge" style="font-size:14px;font-weight:600;"></span>
+            <button id="btnLockBaseline" class="btn" style="padding:3px 8px;">设为基准线</button>
+          </div>
+          <div class="row" style="color:var(--muted);">
+            <span>X 范围:</span>
+            <input id="xRangeMin" type="number" class="mono" style="width:64px;text-align:right;font-size:12px;background:var(--bg);" />
+            <span>~</span>
+            <input id="xRangeMax" type="number" class="mono" style="width:64px;text-align:right;font-size:12px;background:var(--bg);" />
+          </div>
+        </div>
+
+        <div class="row-between" style="font-size:12px;">
+          <div class="row" style="gap:14px;">
+            <label class="chk-label"><input id="chkBaseline" type="checkbox" checked />显示基准虚线</label>
+            <label id="wrapExpiry" class="chk-label"><input id="chkExpiry" type="checkbox" checked />到期损益线</label>
+            <label class="chk-label"><input id="chkLockY" type="checkbox" />锁定纵轴刻度</label>
+          </div>
+          <span id="solverBoundsText" class="mono" style="color:var(--muted);"></span>
+        </div>
+
+        <div class="canvas-wrap"><canvas id="curveCanvas"></canvas></div>
+
+        <div class="probe-box">
+          <div class="row-between">
+            <span style="color:var(--muted);">拖动横轴输入 (<span id="probeXName" style="color:var(--fg);font-weight:600;"></span>)：</span>
+            <span id="probeReadout" class="mono" style="font-weight:600;"></span>
+          </div>
+          <input id="probeSlider" type="range" style="width:100%;" />
+        </div>
+
+        <div style="padding-top:8px;border-top:1px solid var(--border);display:flex;flex-direction:column;gap:6px;">
+          <div class="row-between" style="font-size:12px;color:var(--muted);">
+            <span>关键档位速查（点击跳转采样点）</span>
+            <span id="lookupHint"></span>
+          </div>
+          <div id="lookupGrid" class="lookup-grid"></div>
+        </div>
+
+        <div id="metricsGrid" class="metrics-grid"></div>
+      </div>
+
+      <div class="card" style="display:flex;flex-direction:column;gap:12px;">
+        <div class="row-between" style="border-bottom:1px solid var(--border);padding-bottom:10px;">
+          <div>
+            <h2>全部变量控制面板</h2>
+            <p class="subtitle">点选任意变量为「输入 X」或「输出 Y」，其余自动固定</p>
+          </div>
+          <button id="btnSwapXY" class="btn">⇄ 互换 X/Y</button>
+        </div>
+
+        <div id="variablesBoard" style="display:flex;flex-direction:column;gap:8px;"></div>
+
+        <div style="padding-top:10px;border-top:1px solid var(--border);display:flex;flex-direction:column;gap:8px;">
+          <div style="font-size:12px;font-weight:500;color:var(--muted);">希腊字母与盈亏（点选设为输出 Y）</div>
+          <div id="greekOutputsGrid" class="row" style="gap:6px;"></div>
+        </div>
+
+        <div class="row-between" style="border:1px solid var(--border);background:var(--bg);border-radius:8px;padding:8px 12px;font-size:12px;">
+          <span style="color:var(--muted);">基准权利金 (盈亏成本)</span>
+          <span id="baselinePriceDisplay" class="mono" style="font-weight:600;"></span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    function erf(x) {
+      const sign = x < 0 ? -1 : 1;
+      x = Math.abs(x);
+      const a1 = 0.254829592, a2 = -0.284496736, a3 = 1.421413741;
+      const a4 = -1.453152027, a5 = 1.061405429, p = 0.3275911;
+      const t = 1.0 / (1.0 + p * x);
+      const y = 1.0 - (((((a5 * t + a4) * t) + a3) * t + a2) * t + a1) * t * Math.exp(-x * x);
+      return sign * y;
+    }
+    function normCDF(x) { return 0.5 * (1.0 + erf(x / Math.SQRT2)); }
+    function normPDF(x) { return Math.exp(-0.5 * x * x) / Math.sqrt(2 * Math.PI); }
+
+    function bsmPriceOnly(S, K, t, sigma, r, q, isCall) {
+      if (S <= 0 || K <= 0) return NaN;
+      const expQT = Math.exp(-q * t), expRT = Math.exp(-r * t);
+      if (t <= 1e-7 || sigma <= 1e-7) return isCall ? Math.max(S * expQT - K * expRT, 0) : Math.max(K * expRT - S * expQT, 0);
+      const sqrtT = Math.sqrt(t);
+      const d1 = (Math.log(S / K) + (r - q + 0.5 * sigma * sigma) * t) / (sigma * sqrtT);
+      const d2 = d1 - sigma * sqrtT;
+      return isCall ? (S * expQT * normCDF(d1) - K * expRT * normCDF(d2)) : (K * expRT * normCDF(-d2) - S * expQT * normCDF(-d1));
+    }
+
+    function getNoArbPriceBounds(S, K, Tdays, rPct, qPct, type) {
+      const t = Math.max(0, Tdays / 365.0), r = rPct / 100.0, q = qPct / 100.0;
+      const expQT = Math.exp(-q * t), expRT = Math.exp(-r * t);
+      return type === 'call' ? { low: Math.max(S * expQT - K * expRT, 0), high: S * expQT } : { low: Math.max(K * expRT - S * expQT, 0), high: K * expRT };
+    }
+
+    function solveImpliedVol(V, S, K, Tdays, rPct, qPct, type) {
+      const t = Tdays / 365.0;
+      if (!(V > 0) || !(S > 0) || !(K > 0) || t <= 1e-7) return NaN;
+      const r = rPct / 100.0, q = qPct / 100.0, isCall = type === 'call';
+      const { low, high } = getNoArbPriceBounds(S, K, Tdays, rPct, qPct, type);
+      if (V <= low + 1e-8 || V >= high - 1e-8) return NaN;
+      let lo = 1e-5, hi = 5.0;
+      while (bsmPriceOnly(S, K, t, hi, r, q, isCall) < V && hi < 20.0) hi *= 2.0;
+      if (bsmPriceOnly(S, K, t, hi, r, q, isCall) < V) return NaN;
+      const sqrtT = Math.sqrt(t), expQT = Math.exp(-q * t);
+      let sig = Math.min(Math.max(0.25, lo + 1e-4), hi - 1e-4);
+      for (let i = 0; i < 60; i++) {
+        const err = bsmPriceOnly(S, K, t, sig, r, q, isCall) - V;
+        if (Math.abs(err) < 1e-8) return sig * 100.0;
+        if (err > 0) hi = sig; else lo = sig;
+        const d1 = (Math.log(S / K) + (r - q + 0.5 * sig * sig) * t) / (sig * sqrtT);
+        const vegaRaw = S * expQT * normPDF(d1) * sqrtT;
+        const next = vegaRaw > 1e-10 ? (sig - err / vegaRaw) : NaN;
+        sig = (Number.isFinite(next) && next > lo && next < hi) ? next : 0.5 * (lo + hi);
+      }
+      return 0.5 * (lo + hi) * 100.0;
+    }
+
+    function solveImpliedSpot(V, K, Tdays, sigmaPct, rPct, qPct, type) {
+      if (!(V > 0) || !(K > 0) || Tdays < 0 || sigmaPct < 0) return NaN;
+      const t = Math.max(0, Tdays / 365.0), sigma = Math.max(0, sigmaPct / 100.0);
+      const r = rPct / 100.0, q = qPct / 100.0, isCall = type === 'call';
+      const expRT = Math.exp(-r * t), expQT = Math.exp(-q * t);
+      if (!isCall && V >= K * expRT - 1e-8) return NaN;
+      if (t <= 1e-7 || sigma <= 1e-7) return isCall ? (V + K * expRT) / expQT : (K * expRT - V) / expQT;
+      let lo = 1e-5, hi = Math.max(K * 2.0, V * 2.0 + K);
+      if (isCall) { while (bsmPriceOnly(hi, K, t, sigma, r, q, true) < V && hi < 1e7) hi *= 2.0; if (bsmPriceOnly(hi, K, t, sigma, r, q, true) < V) return NaN; }
+      else { while (bsmPriceOnly(hi, K, t, sigma, r, q, false) > V && hi < 1e7) hi *= 2.0; if (bsmPriceOnly(hi, K, t, sigma, r, q, false) > V) return NaN; }
+      const sqrtT = Math.sqrt(t);
+      let s = Math.min(Math.max(K, lo + 1e-4), hi - 1e-4);
+      for (let i = 0; i < 60; i++) {
+        const err = bsmPriceOnly(s, K, t, sigma, r, q, isCall) - V;
+        if (Math.abs(err) < 1e-8) return s;
+        if (isCall) { if (err > 0) hi = s; else lo = s; } else { if (err > 0) lo = s; else hi = s; }
+        const d1 = (Math.log(s / K) + (r - q + 0.5 * sigma * sigma) * t) / (sigma * sqrtT);
+        const deltaRaw = isCall ? (expQT * normCDF(d1)) : (-expQT * normCDF(-d1));
+        const next = Math.abs(deltaRaw) > 1e-10 ? (s - err / deltaRaw) : NaN;
+        s = (Number.isFinite(next) && next > lo && next < hi) ? next : 0.5 * (lo + hi);
+      }
+      return 0.5 * (lo + hi);
+    }
+
+    function solveImpliedStrike(V, S, Tdays, sigmaPct, rPct, qPct, type) {
+      if (!(V > 0) || !(S > 0) || Tdays < 0 || sigmaPct < 0) return NaN;
+      const t = Math.max(0, Tdays / 365.0), sigma = Math.max(0, sigmaPct / 100.0);
+      const r = rPct / 100.0, q = qPct / 100.0, isCall = type === 'call';
+      const expRT = Math.exp(-r * t), expQT = Math.exp(-q * t);
+      if (isCall && V >= S * expQT - 1e-8) return NaN;
+      if (t <= 1e-7 || sigma <= 1e-7) return isCall ? (S * expQT - V) / expRT : (V + S * expQT) / expRT;
+      let lo = 1e-5, hi = Math.max(S * 2.0, (V + S) * 1.5);
+      if (isCall) { while (bsmPriceOnly(S, hi, t, sigma, r, q, true) > V && hi < 1e8) hi *= 2.0; if (bsmPriceOnly(S, hi, t, sigma, r, q, true) > V) return NaN; }
+      else { while (bsmPriceOnly(S, hi, t, sigma, r, q, false) < V && hi < 1e8) hi *= 2.0; if (bsmPriceOnly(S, hi, t, sigma, r, q, false) < V) return NaN; }
+      const sqrtT = Math.sqrt(t);
+      let k = Math.min(Math.max(S, lo + 1e-4), hi - 1e-4);
+      for (let i = 0; i < 60; i++) {
+        const err = bsmPriceOnly(S, k, t, sigma, r, q, isCall) - V;
+        if (Math.abs(err) < 1e-8) return k;
+        if (isCall) { if (err > 0) lo = k; else hi = k; } else { if (err > 0) hi = k; else lo = k; }
+        const d1 = (Math.log(S / k) + (r - q + 0.5 * sigma * sigma) * t) / (sigma * sqrtT);
+        const d2 = d1 - sigma * sqrtT;
+        const dVdK = isCall ? (-expRT * normCDF(d2)) : (expRT * normCDF(-d2));
+        const next = Math.abs(dVdK) > 1e-12 ? (k - err / dVdK) : NaN;
+        k = (Number.isFinite(next) && next > lo && next < hi) ? next : 0.5 * (lo + hi);
+      }
+      return 0.5 * (lo + hi);
+    }
+
+    function solveImpliedTime(V, S, K, sigmaPct, rPct, qPct, type) {
+      if (!(V > 0) || !(S > 0) || !(K > 0) || !(sigmaPct > 0)) return NaN;
+      const sigma = sigmaPct / 100.0, r = rPct / 100.0, q = qPct / 100.0, isCall = type === 'call';
+      const grid = [0, 0.01, 0.1, 0.5, 1, 3, 7, 15, 30, 60, 120, 250, 500, 1000, 2000, 3650];
+      let lo = NaN, hi = NaN, fLo = NaN;
+      let prevT = grid[0], prevF = bsmPriceOnly(S, K, prevT / 365.0, sigma, r, q, isCall) - V;
+      if (Math.abs(prevF) < 1e-8) return 0;
+      for (let i = 1; i < grid.length; i++) {
+        const curT = grid[i], curF = bsmPriceOnly(S, K, curT / 365.0, sigma, r, q, isCall) - V;
+        if (Math.abs(curF) < 1e-8) return curT;
+        if ((prevF < 0 && curF > 0) || (prevF > 0 && curF < 0)) { lo = prevT; hi = curT; fLo = prevF; break; }
+        prevT = curT; prevF = curF;
+      }
+      if (!Number.isFinite(lo)) return NaN;
+      for (let i = 0; i < 60; i++) {
+        const mid = 0.5 * (lo + hi), fMid = bsmPriceOnly(S, K, mid / 365.0, sigma, r, q, isCall) - V;
+        if (Math.abs(fMid) < 1e-8 || (hi - lo) < 1e-7) return mid;
+        if ((fLo < 0 && fMid < 0) || (fLo > 0 && fMid > 0)) { lo = mid; fLo = fMid; } else hi = mid;
+      }
+      return 0.5 * (lo + hi);
+    }
+
+    function calcBSM(p, type, side, entryPrice) {
+      const S = Math.max(1e-6, p.S), K = Math.max(1e-6, p.K);
+      const t = Math.max(0, p.T / 365.0), sigma = Math.max(0, p.sigma / 100.0);
+      const r = p.r / 100.0, q = p.q / 100.0;
+      const isCall = type === 'call', sgn = side === 'long' ? 1 : -1;
+      const intrinsic = isCall ? Math.max(S - K, 0) : Math.max(K - S, 0);
+      if (t <= 1e-7 || sigma <= 1e-7) {
+        const discS = S * Math.exp(-q * t), discK = K * Math.exp(-r * t);
+        const price = isCall ? Math.max(discS - discK, 0) : Math.max(discK - discS, 0);
+        let delta = 0;
+        if (isCall) delta = S > K ? Math.exp(-q * t) : (S === K ? 0.5 * Math.exp(-q * t) : 0);
+        else delta = S < K ? -Math.exp(-q * t) : (S === K ? -0.5 * Math.exp(-q * t) : 0);
+        return { valid: true, S, K, T: p.T, sigma: p.sigma, price, pnl: sgn * (price - entryPrice), intrinsic, timeValue: price - intrinsic, delta: sgn * delta, gamma: 0, vega: 0, theta: 0, rho: 0 };
+      }
+      const sqrtT = Math.sqrt(t);
+      const d1 = (Math.log(S / K) + (r - q + 0.5 * sigma * sigma) * t) / (sigma * sqrtT);
+      const d2 = d1 - sigma * sqrtT;
+      const expQT = Math.exp(-q * t), expRT = Math.exp(-r * t);
+      const pdfD1 = normPDF(d1), cdfD1 = normCDF(d1), cdfD2 = normCDF(d2);
+      let price, delta, theta, rho;
+      if (isCall) {
+        price = S * expQT * cdfD1 - K * expRT * cdfD2;
+        delta = expQT * cdfD1;
+        theta = (-(S * expQT * pdfD1 * sigma) / (2 * sqrtT) - r * K * expRT * cdfD2 + q * S * expQT * cdfD1) / 365.0;
+        rho = (K * t * expRT * cdfD2) / 100.0;
+      } else {
+        const cdfNegD1 = normCDF(-d1), cdfNegD2 = normCDF(-d2);
+        price = K * expRT * cdfNegD2 - S * expQT * cdfNegD1;
+        delta = -expQT * cdfNegD1;
+        theta = (-(S * expQT * pdfD1 * sigma) / (2 * sqrtT) + r * K * expRT * cdfNegD2 - q * S * expQT * cdfNegD1) / 365.0;
+        rho = -(K * t * expRT * cdfNegD2) / 100.0;
+      }
+      const gamma = (expQT * pdfD1) / (S * sigma * sqrtT);
+      const vega = (S * expQT * pdfD1 * sqrtT) / 100.0;
+      return { valid: true, S, K, T: p.T, sigma: p.sigma, price, pnl: sgn * (price - entryPrice), intrinsic, timeValue: price - intrinsic, delta: sgn * delta, gamma: sgn * gamma, vega: sgn * vega, theta: sgn * theta, rho: sgn * rho };
+    }
+
+    const INPUT_VARS = {
+      S:     { key: 'S',     metricKey: 'S',     canBeY: true,  name: '标的价格 S',   short: '标的价格', unit: '',  min: 40,  max: 160, step: 0.5, sliderMin: 50,  sliderMax: 150, decimals: 2 },
+      K:     { key: 'K',     metricKey: 'K',     canBeY: true,  name: '行权价 K',     short: '行权价',   unit: '',  min: 50,  max: 150, step: 1,   sliderMin: 60,  sliderMax: 140, decimals: 2 },
+      T:     { key: 'T',     metricKey: 'T',     canBeY: true,  name: '剩余天数 T',   short: '剩余天数', unit: '天', min: 0,   max: 180, step: 0.5, sliderMin: 0.5, sliderMax: 180, decimals: 1 },
+      sigma: { key: 'sigma', metricKey: 'sigma', canBeY: true,  name: '波动率 σ',     short: '波动率',   unit: '%', min: 10,  max: 60,  step: 0.5, sliderMin: 5,   sliderMax: 100, decimals: 1 },
+      V:     { key: 'V',     metricKey: 'price', canBeY: true,  name: '期权价格 V',   short: '期权价格', unit: '',  min: 0.2, max: 20,  step: 0.1, sliderMin: 0.1, sliderMax: 25,  decimals: 2 },
+      r:     { key: 'r',     metricKey: null,    canBeY: false, name: '无风险利率 r', short: '利率',     unit: '%', min: 0,   max: 12,  step: 0.1, sliderMin: 0,   sliderMax: 12,  decimals: 2 },
+      q:     { key: 'q',     metricKey: null,    canBeY: false, name: '股息率 q',     short: '股息率',   unit: '%', min: 0,   max: 10,  step: 0.1, sliderMin: 0,   sliderMax: 10,  decimals: 2 }
+    };
+
+    const OUTPUT_METRICS = {
+      price:     { key: 'price',     varKey: 'V',     name: '期权价格 V',   short: '期权价格',   unit: '',  decimals: 3 },
+      K:         { key: 'K',         varKey: 'K',     name: '行权价 K',     short: '行权价',     unit: '',  decimals: 2 },
+      sigma:     { key: 'sigma',     varKey: 'sigma', name: '隐含波动率 σ', short: '隐含波动率', unit: '%', decimals: 2 },
+      S:         { key: 'S',         varKey: 'S',     name: '标的价格 S',   short: '标的价格',   unit: '',  decimals: 2 },
+      T:         { key: 'T',         varKey: 'T',     name: '剩余天数 T',   short: '剩余天数',   unit: '天', decimals: 1 },
+      delta:     { key: 'delta',     varKey: null,    name: 'Delta (Δ)',    short: 'Delta',      unit: '',  decimals: 4 },
+      gamma:     { key: 'gamma',     varKey: null,    name: 'Gamma (Γ)',    short: 'Gamma',      unit: '',  decimals: 5 },
+      vega:      { key: 'vega',      varKey: null,    name: 'Vega (ν)',     short: 'Vega',       unit: '',  decimals: 4 },
+      theta:     { key: 'theta',     varKey: null,    name: 'Theta (Θ/天)', short: 'Theta',      unit: '',  decimals: 4 },
+      rho:       { key: 'rho',       varKey: null,    name: 'Rho (ρ)',      short: 'Rho',        unit: '',  decimals: 4 },
+      pnl:       { key: 'pnl',       varKey: null,    name: '持仓盈亏',     short: '持仓盈亏',   unit: '',  decimals: 3 },
+      timeValue: { key: 'timeValue', varKey: null,    name: '时间价值',     short: '时间价值',   unit: '',  decimals: 3 }
+    };
+
+    const GREEK_KEYS = ['delta', 'gamma', 'vega', 'theta', 'rho', 'pnl', 'timeValue'];
+    const DEFAULT_PARAMS = { S: 100, K: 100, T: 30, sigma: 25, r: 3.0, q: 0.0, V: 2.98 };
+
+    const state = {
+      type: 'put', side: 'long', xVar: 'sigma', yMetric: 'K',
+      params: { S: 520, K: 514, T: 3, sigma: 25, r: 4.3, q: 0.6, V: 2.4 },
+      baselineParams: { S: 520, K: 514, T: 3, sigma: 25, r: 4.3, q: 0.6, V: 2.4 },
+      baselinePrice: 2.4, xRange: { min: 10, max: 60 }, probeX: 25, isDraggingCanvas: false,
+      showBaseline: true, showExpiry: true, lockY: false, lockedYBounds: null
+    };
+
+    function getSolvedVar(yMetric = state.yMetric, xVar = state.xVar) {
+      const m = OUTPUT_METRICS[yMetric];
+      if (m && m.varKey) return m.varKey;
+      return xVar === 'V' ? 'sigma' : 'V';
+    }
+
+    function invalidResult(p) {
+      return { valid: false, S: p.S, K: p.K, T: p.T, sigma: p.sigma, price: p.V, pnl: NaN, intrinsic: NaN, timeValue: NaN, delta: NaN, gamma: NaN, vega: NaN, theta: NaN, rho: NaN };
+    }
+
+    function evaluateParams(p, yMetric = state.yMetric, xVar = state.xVar) {
+      const solved = getSolvedVar(yMetric, xVar);
+      if (solved === 'V') return calcBSM(p, state.type, state.side, state.baselinePrice);
+      if (solved === 'sigma') {
+        const iv = solveImpliedVol(p.V, p.S, p.K, p.T, p.r, p.q, state.type);
+        return Number.isFinite(iv) ? calcBSM({ ...p, sigma: iv }, state.type, state.side, state.baselinePrice) : { ...invalidResult(p), sigma: NaN };
+      }
+      if (solved === 'K') {
+        const k = solveImpliedStrike(p.V, p.S, p.T, p.sigma, p.r, p.q, state.type);
+        return Number.isFinite(k) ? calcBSM({ ...p, K: k }, state.type, state.side, state.baselinePrice) : { ...invalidResult(p), K: NaN };
+      }
+      if (solved === 'S') {
+        const s = solveImpliedSpot(p.V, p.K, p.T, p.sigma, p.r, p.q, state.type);
+        return Number.isFinite(s) ? calcBSM({ ...p, S: s }, state.type, state.side, state.baselinePrice) : { ...invalidResult(p), S: NaN };
+      }
+      if (solved === 'T') {
+        const td = solveImpliedTime(p.V, p.S, p.K, p.sigma, p.r, p.q, state.type);
+        return Number.isFinite(td) ? calcBSM({ ...p, T: td }, state.type, state.side, state.baselinePrice) : { ...invalidResult(p), T: NaN };
+      }
+      return calcBSM(p, state.type, state.side, state.baselinePrice);
+    }
+
+    function syncConsistentParams(obj, solved) {
+      const res = evaluateParams(obj, state.yMetric, state.xVar);
+      if (!res.valid) return;
+      if (solved === 'V') obj.V = Number(res.price.toFixed(4));
+      else if (solved === 'K') obj.K = Number(res.K.toFixed(2));
+      else if (solved === 'S') obj.S = Number(res.S.toFixed(2));
+      else if (solved === 'sigma') obj.sigma = Number(res.sigma.toFixed(2));
+      else if (solved === 'T') obj.T = Number(res.T.toFixed(2));
+    }
+
+    function updateBaselinePrice() {
+      if (getSolvedVar() === 'V') {
+        const p = calcBSM(state.baselineParams, state.type, state.side, 0).price;
+        state.baselineParams.V = Number(p.toFixed(4));
+        state.baselinePrice = p;
+      } else state.baselinePrice = state.baselineParams.V;
+    }
+
+    function getSliderBoundsFor(varKey) {
+      const meta = INPUT_VARS[varKey], curVal = state.params[varKey];
+      if (varKey === 'S' || varKey === 'K') {
+        const anchor = Number.isFinite(curVal) && curVal > 0 ? curVal : 100;
+        const low = Math.max(1, Math.round(anchor * 0.75));
+        return { min: low, max: Math.max(low + 20, Math.round(anchor * 1.25)) };
+      }
+      if (varKey === 'V') {
+        const low = Math.max(0.1, Number((curVal * 0.15).toFixed(2)));
+        const high = Math.max(curVal * 3.0, low + 6);
+        return { min: Number(Math.min(low, curVal * 0.8).toFixed(2)), max: Number(Math.max(high, curVal * 1.3).toFixed(2)) };
+      }
+      if (varKey === 'T') return { min: curVal <= 14 ? 0.5 : 0, max: curVal <= 14 ? 30 : Math.max(180, Math.round(curVal * 2)) };
+      return { min: Math.min(meta.sliderMin, curVal), max: Math.max(meta.sliderMax, curVal) };
+    }
+
+    function getDefaultRangeFor(varKey) {
+      const meta = INPUT_VARS[varKey];
+      if (varKey === 'S' || varKey === 'K') {
+        const anchor = varKey === 'S' ? (state.params.K || state.params.S) : (state.params.S || state.params.K);
+        const low = Math.max(1, Math.round(anchor * 0.85));
+        return { min: low, max: Math.max(low + 20, Math.round(anchor * 1.15)) };
+      }
+      if (varKey === 'V') return getSliderBoundsFor('V');
+      if (varKey === 'sigma') return { min: 10, max: 60 };
+      if (varKey === 'T') return state.params.T <= 14 ? { min: 1, max: 30 } : { min: 0, max: 180 };
+      return { min: meta.min, max: meta.max };
+    }
+
+    const clamp = (v, mn, mx) => Math.min(mx, Math.max(mn, v));
+    const fmtNum = (v, d = 2) => (!Number.isFinite(v) ? '—' : (Math.abs(v) < 1e-10 ? 0 : v).toFixed(d));
+    const fmtVar = (k, v) => `${fmtNum(v, INPUT_VARS[k].decimals)}${INPUT_VARS[k].unit}`;
+    const fmtMetric = (k, v) => (!Number.isFinite(v) ? '无解' : `${fmtNum(v, OUTPUT_METRICS[k].decimals)}${OUTPUT_METRICS[k].unit}`);
+
+    const el = {
+      btnCall: document.getElementById('btnCall'), btnPut: document.getElementById('btnPut'),
+      btnLong: document.getElementById('btnLong'), btnShort: document.getElementById('btnShort'),
+      btnTheme: document.getElementById('btnTheme'), btnReset: document.getElementById('btnReset'),
+      btnSwapXY: document.getElementById('btnSwapXY'), chartTitleBadge: document.getElementById('chartTitleBadge'),
+      btnLockBaseline: document.getElementById('btnLockBaseline'), chkBaseline: document.getElementById('chkBaseline'),
+      chkExpiry: document.getElementById('chkExpiry'), wrapExpiry: document.getElementById('wrapExpiry'),
+      chkLockY: document.getElementById('chkLockY'), solverBoundsText: document.getElementById('solverBoundsText'),
+      xRangeMin: document.getElementById('xRangeMin'), xRangeMax: document.getElementById('xRangeMax'),
+      canvas: document.getElementById('curveCanvas'), probeXName: document.getElementById('probeXName'),
+      probeSlider: document.getElementById('probeSlider'), probeReadout: document.getElementById('probeReadout'),
+      lookupHint: document.getElementById('lookupHint'), lookupGrid: document.getElementById('lookupGrid'),
+      metricsGrid: document.getElementById('metricsGrid'), variablesBoard: document.getElementById('variablesBoard'),
+      greekOutputsGrid: document.getElementById('greekOutputsGrid'), baselinePriceDisplay: document.getElementById('baselinePriceDisplay')
+    };
+
+    const SAMPLE_COUNT = 220;
+    function sampleCurve(baseParams, xVar, xMin, xMax, yMetric) {
+      const pts = [], span = Math.max(1e-6, xMax - xMin);
+      for (let i = 0; i <= SAMPLE_COUNT; i++) {
+        const x = xMin + (span * i) / SAMPLE_COUNT;
+        const res = evaluateParams({ ...baseParams, [xVar]: x });
+        pts.push({ x, y: res.valid ? res[yMetric] : NaN });
+      }
+      return pts;
+    }
+    function sampleExpiryCurve(baseParams, xMin, xMax, yMetric) {
+      const pts = [], span = Math.max(1e-6, xMax - xMin);
+      for (let i = 0; i <= SAMPLE_COUNT; i++) {
+        const x = xMin + (span * i) / SAMPLE_COUNT;
+        const res = calcBSM({ ...baseParams, S: x, T: 0 }, state.type, state.side, state.baselinePrice);
+        pts.push({ x, y: res[yMetric] });
+      }
+      return pts;
+    }
+
+    function computeYBounds() {
+      let yMin = Infinity, yMax = -Infinity;
+      const scan = (pts) => { for (const pt of pts) if (Number.isFinite(pt.y)) { if (pt.y < yMin) yMin = pt.y; if (pt.y > yMax) yMax = pt.y; } };
+      const { min: xMin, max: xMax } = state.xRange;
+      scan(sampleCurve(state.params, state.xVar, xMin, xMax, state.yMetric));
+      if (state.showBaseline) scan(sampleCurve(state.baselineParams, state.xVar, xMin, xMax, state.yMetric));
+      if (state.showExpiry && getSolvedVar() === 'V' && state.xVar === 'S' && (state.yMetric === 'price' || state.yMetric === 'pnl')) {
+        scan(sampleExpiryCurve(state.params, xMin, xMax, state.yMetric));
+      }
+      if (!Number.isFinite(yMin) || !Number.isFinite(yMax)) return { min: -1, max: 1 };
+      if (state.yMetric === 'sigma' && yMax > 300) yMax = Math.min(yMax, 300);
+      if (Math.abs(yMax - yMin) < 1e-8) { const pad = Math.abs(yMax) > 1e-4 ? Math.abs(yMax) * 0.2 : 1; return { min: yMin - pad, max: yMax + pad }; }
+      const pad = (yMax - yMin) * 0.12;
+      return { min: yMin - pad, max: yMax + pad };
+    }
+    function refreshLockedYBounds() { state.lockedYBounds = computeYBounds(); }
+
+    let chartLayout = { padL: 66, padR: 20, padT: 22, padB: 42, plotW: 500, plotH: 300 };
+
+    function getColors() {
+      const cs = getComputedStyle(document.documentElement);
+      const g = (k) => cs.getPropertyValue(k).trim();
+      return { bg: g('--card'), fg: g('--fg'), muted: g('--muted'), border: g('--border'), primary: g('--primary'), chart3: g('--chart-3'), success: g('--success'), error: g('--error') };
+    }
+
+    function niceTicks(min, max, count = 5) {
+      const range = max - min;
+      if (range <= 0 || !Number.isFinite(range)) return [min];
+      const rough = range / count, pow = Math.pow(10, Math.floor(Math.log10(rough))), f = rough / pow;
+      const step = (f <= 1.2 ? 1 : (f <= 2.5 ? 2 : (f <= 6 ? 5 : 10))) * pow;
+      const start = Math.ceil(min / step) * step, ticks = [];
+      for (let v = start; v <= max + step * 0.001; v += step) ticks.push(Math.abs(v) < 1e-10 ? 0 : v);
+      return ticks;
+    }
+
+    function strokeValidPolyline(ctx, pts, toPxX, toPxY) {
+      ctx.beginPath();
+      let drawing = false;
+      for (const pt of pts) {
+        if (!Number.isFinite(pt.y)) { drawing = false; continue; }
+        const px = toPxX(pt.x), py = toPxY(pt.y);
+        if (!drawing) { ctx.moveTo(px, py); drawing = true; } else ctx.lineTo(px, py);
+      }
+      ctx.stroke();
+    }
+
+    function fillValidSegments(ctx, pts, toPxX, toPxY, baseY) {
+      let seg = [];
+      const flush = () => {
+        if (seg.length < 2) { seg = []; return; }
+        ctx.beginPath(); ctx.moveTo(toPxX(seg[0].x), baseY);
+        for (const pt of seg) ctx.lineTo(toPxX(pt.x), toPxY(pt.y));
+        ctx.lineTo(toPxX(seg[seg.length - 1].x), baseY); ctx.closePath(); ctx.fill(); seg = [];
+      };
+      for (const pt of pts) { if (Number.isFinite(pt.y)) seg.push(pt); else flush(); }
+      flush();
+    }
+
+    function drawChart() {
+      const canvas = el.canvas, rect = canvas.getBoundingClientRect();
+      if (rect.width < 10 || rect.height < 10) return;
+
+      const dpr = window.devicePixelRatio || 1;
+      canvas.width = Math.round(rect.width * dpr); canvas.height = Math.round(rect.height * dpr);
+      const ctx = canvas.getContext('2d');
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+      const W = rect.width, H = rect.height, padL = 66, padR = 20, padT = 22, padB = 42;
+      const plotW = W - padL - padR, plotH = H - padT - padB;
+      chartLayout = { padL, padR, padT, padB, plotW, plotH };
+
+      const colors = getColors(), { min: xMin, max: xMax } = state.xRange;
+      const yb = (state.lockY && state.lockedYBounds) ? state.lockedYBounds : computeYBounds();
+      const yMin = yb.min, yMax = yb.max;
+
+      const toPxX = (x) => padL + ((x - xMin) / Math.max(1e-9, xMax - xMin)) * plotW;
+      const toPxY = (y) => padT + (1 - (y - yMin) / Math.max(1e-9, yMax - yMin)) * plotH;
+
+      ctx.clearRect(0, 0, W, H);
+      const xTicks = niceTicks(xMin, xMax, W < 440 ? 4 : 6), yTicks = niceTicks(yMin, yMax, 5);
+      const xMeta = INPUT_VARS[state.xVar], yMeta = OUTPUT_METRICS[state.yMetric];
+
+      ctx.strokeStyle = colors.border; ctx.lineWidth = 1;
+      ctx.font = '12px ui-monospace, SFMono-Regular, Menlo, monospace'; ctx.fillStyle = colors.muted;
+
+      ctx.textAlign = 'right'; ctx.textBaseline = 'middle';
+      yTicks.forEach(yv => {
+        const py = toPxY(yv); if (py < padT - 2 || py > padT + plotH + 2) return;
+        ctx.beginPath(); ctx.moveTo(padL, py); ctx.lineTo(padL + plotW, py); ctx.stroke();
+        const span = Math.abs(yMax - yMin);
+        const dec = span < 0.05 ? 4 : (span < 1 ? 3 : (span < 30 ? 2 : 1));
+        ctx.fillText(fmtNum(yv, dec) + yMeta.unit, padL - 8, py);
+      });
+
+      ctx.textAlign = 'center'; ctx.textBaseline = 'top';
+      xTicks.forEach(xv => {
+        const px = toPxX(xv); if (px < padL - 2 || px > padL + plotW + 2) return;
+        ctx.beginPath(); ctx.moveTo(px, padT); ctx.lineTo(px, padT + plotH); ctx.stroke();
+        ctx.fillText(fmtNum(xv, xMeta.decimals === 0 ? 0 : 1) + xMeta.unit, px, padT + plotH + 8);
+      });
+
+      ctx.font = '12px -apple-system, BlinkMacSystemFont, sans-serif';
+      ctx.fillText(xMeta.name, padL + plotW / 2, H - 14);
+
+      ctx.save(); ctx.beginPath(); ctx.rect(padL, padT, plotW, plotH); ctx.clip();
+
+      if (yMin < 0 && yMax > 0) {
+        const y0 = toPxY(0);
+        ctx.strokeStyle = colors.muted; ctx.globalAlpha = 0.45;
+        ctx.beginPath(); ctx.moveTo(padL, y0); ctx.lineTo(padL + plotW, y0); ctx.stroke(); ctx.globalAlpha = 1;
+      }
+
+      if (state.yMetric === 'K' && state.params.S >= yMin && state.params.S <= yMax) {
+        const sy = toPxY(state.params.S);
+        ctx.save(); ctx.strokeStyle = colors.chart3; ctx.globalAlpha = 0.65; ctx.setLineDash([4, 4]); ctx.lineWidth = 1.25;
+        ctx.beginPath(); ctx.moveTo(padL, sy); ctx.lineTo(padL + plotW, sy); ctx.stroke();
+        ctx.globalAlpha = 0.9; ctx.fillStyle = colors.chart3; ctx.font = '12px sans-serif'; ctx.textAlign = 'right'; ctx.textBaseline = 'bottom';
+        ctx.fillText(`现价 S=${fmtNum(state.params.S, 2)} (平值 ATM)`, padL + plotW - 6, sy - 4);
+        ctx.restore();
+      }
+
+      if (state.xVar === 'S' && state.params.K >= xMin && state.params.K <= xMax) {
+        const kx = toPxX(state.params.K);
+        ctx.save(); ctx.strokeStyle = colors.muted; ctx.globalAlpha = 0.4; ctx.setLineDash([3, 4]);
+        ctx.beginPath(); ctx.moveTo(kx, padT); ctx.lineTo(kx, padT + plotH); ctx.stroke(); ctx.restore();
+      }
+
+      if (state.showExpiry && getSolvedVar() === 'V' && state.xVar === 'S' && (state.yMetric === 'price' || state.yMetric === 'pnl')) {
+        const expPts = sampleExpiryCurve(state.params, xMin, xMax, state.yMetric);
+        ctx.save(); ctx.strokeStyle = colors.chart3; ctx.globalAlpha = 0.65; ctx.lineWidth = 1.5; ctx.setLineDash([4, 4]);
+        strokeValidPolyline(ctx, expPts, toPxX, toPxY); ctx.restore();
+      }
+
+      if (state.showBaseline) {
+        const basePts = sampleCurve(state.baselineParams, state.xVar, xMin, xMax, state.yMetric);
+        ctx.save(); ctx.strokeStyle = colors.muted; ctx.globalAlpha = 0.7; ctx.lineWidth = 1.75; ctx.setLineDash([6, 4]);
+        strokeValidPolyline(ctx, basePts, toPxX, toPxY); ctx.restore();
+      }
+
+      const mainPts = sampleCurve(state.params, state.xVar, xMin, xMax, state.yMetric);
+      if (state.yMetric === 'pnl') {
+        const y0 = toPxY(0);
+        ctx.save(); ctx.beginPath(); ctx.rect(padL, padT, plotW, Math.max(0, y0 - padT)); ctx.clip();
+        ctx.fillStyle = colors.success; ctx.globalAlpha = 0.14; fillValidSegments(ctx, mainPts, toPxX, toPxY, y0); ctx.restore();
+        ctx.save(); ctx.beginPath(); ctx.rect(padL, y0, plotW, Math.max(0, padT + plotH - y0)); ctx.clip();
+        ctx.fillStyle = colors.error; ctx.globalAlpha = 0.14; fillValidSegments(ctx, mainPts, toPxX, toPxY, y0); ctx.restore();
+      } else {
+        ctx.fillStyle = colors.primary; ctx.globalAlpha = 0.08; fillValidSegments(ctx, mainPts, toPxX, toPxY, toPxY(yMin)); ctx.globalAlpha = 1;
+      }
+
+      ctx.strokeStyle = colors.primary; ctx.lineWidth = 2.75; ctx.lineJoin = 'round';
+      strokeValidPolyline(ctx, mainPts, toPxX, toPxY);
+
+      const probeX = clamp(state.probeX, xMin, xMax);
+      state.params[state.xVar] = probeX;
+      const probeRes = evaluateParams({ ...state.params, [state.xVar]: probeX });
+      const probeY = probeRes.valid ? probeRes[state.yMetric] : NaN;
+
+      const eps = Math.max(1e-4, (xMax - xMin) * 0.001);
+      const resPlus = evaluateParams({ ...state.params, [state.xVar]: probeX + eps });
+      const resMinus = evaluateParams({ ...state.params, [state.xVar]: Math.max(1e-5, probeX - eps) });
+      const slope = (resPlus.valid && resMinus.valid) ? (resPlus[state.yMetric] - resMinus[state.yMetric]) / (probeX + eps - Math.max(1e-5, probeX - eps)) : NaN;
+
+      const pPx = toPxX(probeX);
+      ctx.save(); ctx.strokeStyle = colors.primary; ctx.globalAlpha = 0.4; ctx.setLineDash([3, 3]); ctx.lineWidth = 1;
+      ctx.beginPath(); ctx.moveTo(pPx, padT); ctx.lineTo(pPx, padT + plotH);
+      if (Number.isFinite(probeY)) { const pPy = toPxY(probeY); ctx.moveTo(padL, pPy); ctx.lineTo(padL + plotW, pPy); }
+      ctx.stroke(); ctx.restore();
+
+      if (Number.isFinite(probeY)) {
+        ctx.beginPath(); ctx.arc(pPx, toPxY(probeY), 6, 0, Math.PI * 2);
+        ctx.fillStyle = colors.primary; ctx.fill(); ctx.lineWidth = 2.5; ctx.strokeStyle = colors.bg; ctx.stroke();
+      }
+      ctx.restore();
+
+      const t1 = `${xMeta.short} = ${fmtVar(state.xVar, probeX)}`;
+      let t2 = probeRes.valid ? `${yMeta.short} = ${fmtMetric(state.yMetric, probeY)}` : '超出有效区间（无解）';
+      if (probeRes.valid && state.yMetric === 'K' && probeRes.S > 0) {
+        const diff = probeRes.K - probeRes.S;
+        const pct = (diff / probeRes.S) * 100;
+        t2 += ` (${diff >= 0 ? '+' : ''}${diff.toFixed(2)} / ${pct >= 0 ? '+' : ''}${pct.toFixed(2)}%)`;
+      }
+      let t3 = Number.isFinite(slope) ? `斜率 dY/dX ≈ ${fmtNum(slope, 4)}` : '请调整参数或横轴范围';
+      if (probeRes.valid && state.yMetric === 'K') t3 = `Delta ≈ ${fmtNum(probeRes.delta, 3)} · 价格 ${fmtNum(probeRes.price, 2)}`;
+
+      ctx.font = '12px ui-monospace, SFMono-Regular, Menlo, monospace';
+      const boxW = Math.max(ctx.measureText(t1).width, ctx.measureText(t2).width, ctx.measureText(t3).width) + 20;
+      const boxH = 58, boxX = (pPx < padL + plotW * 0.52) ? (padL + plotW - boxW - 10) : (padL + 10), boxY = padT + 10;
+
+      ctx.fillStyle = colors.bg; ctx.globalAlpha = 0.94; ctx.strokeStyle = colors.border; ctx.lineWidth = 1;
+      ctx.beginPath(); ctx.roundRect(boxX, boxY, boxW, boxH, 8); ctx.fill(); ctx.globalAlpha = 1; ctx.stroke();
+      ctx.textAlign = 'left'; ctx.textBaseline = 'top';
+      ctx.fillStyle = colors.muted; ctx.fillText(t1, boxX + 10, boxY + 8);
+      ctx.fillStyle = probeRes.valid ? colors.fg : colors.error; ctx.fillText(t2, boxX + 10, boxY + 24);
+      ctx.fillStyle = colors.muted; ctx.fillText(t3, boxX + 10, boxY + 40);
+
+      if (state.xVar === 'S' && state.params.K >= xMin && state.params.K <= xMax) {
+        ctx.fillStyle = colors.muted; ctx.font = '12px sans-serif'; ctx.textAlign = 'center';
+        ctx.fillText(`K=${fmtNum(state.params.K, 0)}`, toPxX(state.params.K), padT - 15);
+      }
+
+      updateSolverBoundsHint();
+      updateLookupStrip();
+      updateMetrics(probeX, probeRes);
+      updateBoardLiveReadouts(probeX, probeRes);
+      if (isBooted) saveState();
+    }
+
+    function updateSolverBoundsHint() {
+      const solved = getSolvedVar();
+      if (solved === 'K') el.solverBoundsText.textContent = state.type === 'put' ? 'Put 任意 V>0 均有唯一解' : `Call 需 0 < V < ${fmtNum(state.params.S, 1)}`;
+      else if (solved === 'sigma') {
+        const b = getNoArbPriceBounds(state.params.S, state.params.K, state.params.T, state.params.r, state.params.q, state.type);
+        el.solverBoundsText.textContent = `无套利价: (${fmtNum(b.low, 2)}, ${fmtNum(b.high, 2)})`;
+      } else if (solved === 'S') {
+        const maxP = state.params.K * Math.exp(-(state.params.r / 100) * (state.params.T / 365));
+        el.solverBoundsText.textContent = state.type === 'call' ? '有效: V > 0' : `有效: 0 < V < ${fmtNum(maxP, 2)}`;
+      } else el.solverBoundsText.textContent = '';
+    }
+
+    function getLookupXPoints() {
+      const { min: xMin, max: xMax } = state.xRange;
+      if (state.xVar === 'sigma') { const std = [15, 20, 25, 30, 40, 50].filter(v => v >= xMin && v <= xMax); if (std.length >= 4) return std; }
+      if (state.xVar === 'T') { const std = [1, 3, 7, 14, 30, 60, 90].filter(v => v >= xMin && v <= xMax).slice(0, 6); if (std.length >= 4) return std; }
+      const pts = []; for (let i = 0; i < 6; i++) pts.push(xMin + ((xMax - xMin) * (i + 0.5)) / 6);
+      return pts;
+    }
+
+    function updateLookupStrip() {
+      const xMeta = INPUT_VARS[state.xVar], yMeta = OUTPUT_METRICS[state.yMetric];
+      el.lookupHint.textContent = `${state.type === 'call' ? 'Call' : 'Put'} · ${yMeta.short}`;
+      el.lookupGrid.innerHTML = getLookupXPoints().map(xv => {
+        const res = evaluateParams({ ...state.params, [state.xVar]: xv });
+        const yStr = res.valid ? fmtMetric(state.yMetric, res[state.yMetric]) : '无解';
+        let subLine1 = res.valid ? `Δ ${fmtNum(res.delta, 2)}` : '超出区间', subLine2 = '';
+        if (res.valid && state.yMetric === 'K' && res.S > 0) {
+          const diff = res.K - res.S, pct = (diff / res.S) * 100;
+          subLine1 = `${diff >= 0 ? '+' : ''}${diff.toFixed(2)} / ${pct >= 0 ? '+' : ''}${pct.toFixed(1)}%`;
+          subLine2 = `Δ ${fmtNum(res.delta, 2)}`;
+        }
+        const isNear = Math.abs(state.probeX - xv) < (state.xRange.max - state.xRange.min) * 0.03;
+        return `
+          <button data-lookup-x="${xv}" class="lookup-cell ${isNear ? 'active' : ''}">
+            <div class="mono" style="font-size:11px;color:var(--muted);">${xMeta.short} ${fmtVar(state.xVar, xv)}</div>
+            <div class="mono" style="font-size:13px;font-weight:600;margin-top:2px;">${yStr}</div>
+            <div class="mono" style="font-size:11px;color:var(--muted);">${subLine1}</div>
+            ${subLine2 ? `<div class="mono" style="font-size:11px;color:var(--muted);">${subLine2}</div>` : ''}
+          </button>
+        `;
+      }).join('');
+      el.lookupGrid.querySelectorAll('.lookup-cell').forEach(btn => {
+        btn.addEventListener('click', () => { state.probeX = parseFloat(btn.dataset.lookupX); el.probeSlider.value = state.probeX; drawChart(); });
+      });
+    }
+
+    function updateMetrics(probeX, res) {
+      const xMeta = INPUT_VARS[state.xVar], yMeta = OUTPUT_METRICS[state.yMetric];
+      el.probeXName.textContent = xMeta.name;
+      let probeText = `${fmtVar(state.xVar, probeX)} → ${yMeta.short}: ${fmtMetric(state.yMetric, res[state.yMetric])}`;
+      if (res.valid && state.yMetric === 'K' && res.S > 0) {
+        const diff = res.K - res.S, pct = (diff / res.S) * 100;
+        probeText += ` (差值 ${diff >= 0 ? '+' : ''}${diff.toFixed(2)} / ${pct >= 0 ? '+' : ''}${pct.toFixed(2)}%)`;
+      }
+      el.probeReadout.textContent = probeText;
+
+      const items = [
+        { label: '期权价格 V', val: fmtNum(res.price, 3), key: 'price' },
+        { label: '行权价 K', val: fmtNum(res.K, 2), key: 'K' },
+        { label: '隐含波动率 σ', val: Number.isFinite(res.sigma) ? `${fmtNum(res.sigma, 2)}%` : '—', key: 'sigma' },
+        { label: '标的价格 S', val: fmtNum(res.S, 2), key: 'S' },
+        { label: '剩余天数 T', val: Number.isFinite(res.T) ? `${fmtNum(res.T, 1)}天` : '—', key: 'T' },
+        { label: 'Delta (Δ)', val: fmtNum(res.delta, 4), key: 'delta' },
+        { label: 'Gamma (Γ)', val: fmtNum(res.gamma, 5), key: 'gamma' },
+        { label: 'Vega (ν/1%)', val: fmtNum(res.vega, 4), key: 'vega' },
+        { label: 'Theta (Θ/天)', val: fmtNum(res.theta, 4), key: 'theta' },
+        { label: '持仓盈亏', val: Number.isFinite(res.pnl) ? ((res.pnl >= 0 ? '+' : '') + fmtNum(res.pnl, 3)) : '—', key: 'pnl', signed: res.pnl }
+      ];
+
+      el.metricsGrid.innerHTML = items.map(item => {
+        let colorStyle = '';
+        if (item.signed !== undefined && Number.isFinite(item.signed)) colorStyle = item.signed > 1e-6 ? 'color:var(--success)' : (item.signed < -1e-6 ? 'color:var(--error)' : '');
+        return `
+          <button data-metric="${item.key}" class="metric-card ${item.key === state.yMetric ? 'active' : ''}">
+            <div class="metric-label">${item.label}</div>
+            <div class="metric-val mono" style="${colorStyle}">${item.val}</div>
+          </button>
+        `;
+      }).join('');
+      el.metricsGrid.querySelectorAll('.metric-card').forEach(btn => btn.addEventListener('click', () => setOutputMetric(btn.dataset.metric)));
+    }
+
+    function updateBoardLiveReadouts(probeX, res) {
+      const liveX = document.getElementById('liveVarInputX');
+      if (liveX && document.activeElement !== liveX) liveX.value = fmtNum(probeX, INPUT_VARS[state.xVar].decimals);
+      const liveSolved = document.getElementById('liveVarSolved');
+      if (liveSolved) {
+        const solved = getSolvedVar();
+        if (!res.valid) liveSolved.textContent = '无解';
+        else if (solved === 'V') liveSolved.textContent = fmtNum(res.price, 3);
+        else if (solved === 'K') liveSolved.textContent = fmtNum(res.K, 2);
+        else if (solved === 'S') liveSolved.textContent = fmtNum(res.S, 2);
+        else if (solved === 'sigma') liveSolved.textContent = `${fmtNum(res.sigma, 2)}%`;
+        else if (solved === 'T') liveSolved.textContent = `${fmtNum(res.T, 1)}天`;
+      }
+    }
+
+    function renderVariablesBoard() {
+      const solved = getSolvedVar(), yVarKey = OUTPUT_METRICS[state.yMetric].varKey;
+
+      el.variablesBoard.innerHTML = Object.values(INPUT_VARS).map(v => {
+        const isX = v.key === state.xVar, isY = v.key === yVarKey, isAuto = !isY && v.key === solved;
+        const val = state.params[v.key];
+
+        let cardCls = 'var-card', badgeHtml = '<span class="role-badge fixed">固定</span>';
+        if (isX) { cardCls += ' role-x'; badgeHtml = '<span class="role-badge x">输入 X</span>'; }
+        else if (isY) { cardCls += ' role-y'; badgeHtml = '<span class="role-badge y">输出 Y</span>'; }
+        else if (isAuto) { cardCls += ' role-auto'; badgeHtml = '<span class="role-badge auto">自动求解</span>'; }
+
+        let rightControl = '', sliderRow = '';
+        if (isX) {
+          rightControl = `
+            <div class="row" style="gap:4px;flex-shrink:0;">
+              <input id="liveVarInputX" type="number" step="${v.step}" value="${fmtNum(state.probeX, v.decimals)}" class="mono" style="width:78px;text-align:right;font-weight:600;border-color:var(--primary);" />
+              <span style="font-size:12px;color:var(--muted);min-width:16px;">${v.unit}</span>
+            </div>
+          `;
+        } else if (isY || isAuto) {
+          rightControl = `
+            <div style="text-align:right;flex-shrink:0;padding-right:4px;">
+              <div id="liveVarSolved" class="mono" style="font-size:14px;font-weight:700;${isY ? 'color:var(--out);' : ''}">—</div>
+              <div style="font-size:11px;color:var(--muted);">${isY ? '实时输出' : '实时反推'}</div>
+            </div>
+          `;
+        } else {
+          const sb = getSliderBoundsFor(v.key);
+          rightControl = `
+            <div class="row" style="gap:4px;flex-shrink:0;">
+              <input data-fixed-input="${v.key}" type="number" step="${v.step}" value="${fmtNum(val, v.decimals)}" class="fixed-num-input mono" style="width:78px;text-align:right;" />
+              <span style="font-size:12px;color:var(--muted);min-width:16px;">${v.unit}</span>
+            </div>
+          `;
+          sliderRow = `
+            <div class="row" style="gap:8px;margin-top:8px;">
+              <span class="mono" style="font-size:11px;color:var(--muted);min-width:34px;text-align:right;">${fmtNum(sb.min, v.decimals === 0 ? 0 : 1)}</span>
+              <input data-fixed-slider="${v.key}" type="range" min="${sb.min}" max="${sb.max}" step="${v.step}" value="${val}" class="fixed-range-input mini-range" />
+              <span class="mono" style="font-size:11px;color:var(--muted);min-width:34px;">${fmtNum(sb.max, v.decimals === 0 ? 0 : 1)}</span>
+            </div>
+          `;
+        }
+
+        return `
+          <div class="${cardCls}">
+            <div class="row-between" style="gap:8px;">
+              <div style="display:flex;flex-direction:column;gap:5px;">
+                <div class="row" style="gap:6px;">
+                  <span style="font-size:12px;font-weight:600;">${v.name}</span>
+                  ${badgeHtml}
+                </div>
+                <div class="row" style="gap:5px;">
+                  <button data-set-x="${v.key}" class="role-btn ${isX ? 'on-x' : ''}">输入 X</button>
+                  ${v.canBeY ? `<button data-set-y="${v.metricKey}" class="role-btn ${isY ? 'on-y' : ''}">输出 Y</button>` : ''}
+                </div>
+              </div>
+              ${rightControl}
+            </div>
+            ${sliderRow}
+          </div>
+        `;
+      }).join('');
+
+      el.variablesBoard.querySelectorAll('[data-set-x]').forEach(b => b.addEventListener('click', () => setInputVar(b.dataset.setX)));
+      el.variablesBoard.querySelectorAll('[data-set-y]').forEach(b => b.addEventListener('click', () => setOutputMetric(b.dataset.setY)));
+
+      const liveX = document.getElementById('liveVarInputX');
+      if (liveX) {
+        liveX.addEventListener('input', () => {
+          const val = parseFloat(liveX.value); if (!Number.isFinite(val)) return;
+          if ((state.xVar === 'S' || state.xVar === 'K' || state.xVar === 'V') && val <= 0) return;
+          if ((state.xVar === 'T' || state.xVar === 'sigma') && val < 0) return;
+          if (val < state.xRange.min) { state.xRange.min = val; el.xRangeMin.value = fmtNum(val, 1); el.probeSlider.min = val; }
+          if (val > state.xRange.max) { state.xRange.max = val; el.xRangeMax.value = fmtNum(val, 1); el.probeSlider.max = val; }
+          state.probeX = val; el.probeSlider.value = val; drawChart();
+        });
+      }
+
+      el.variablesBoard.querySelectorAll('.fixed-num-input').forEach(inp => {
+        inp.addEventListener('input', () => {
+          const k = inp.dataset.fixedInput, v = parseFloat(inp.value); if (!Number.isFinite(v)) return;
+          if ((k === 'S' || k === 'K' || k === 'V') && v <= 0) return;
+          if ((k === 'T' || k === 'sigma') && v < 0) return;
+          state.params[k] = v; state.baselineParams[k] = v;
+          const slider = el.variablesBoard.querySelector(`[data-fixed-slider="${k}"]`);
+          if (slider) { if (v < parseFloat(slider.min)) slider.min = v; if (v > parseFloat(slider.max)) slider.max = v; slider.value = v; }
+          updateBaselinePrice(); if (state.lockY) refreshLockedYBounds();
+          el.baselinePriceDisplay.textContent = fmtNum(state.baselinePrice, 3); drawChart();
+        });
+      });
+
+      el.variablesBoard.querySelectorAll('.fixed-range-input').forEach(rng => {
+        rng.addEventListener('input', () => {
+          const k = rng.dataset.fixedSlider, v = parseFloat(rng.value);
+          state.params[k] = v;
+          const numInp = el.variablesBoard.querySelector(`[data-fixed-input="${k}"]`);
+          if (numInp) numInp.value = fmtNum(v, INPUT_VARS[k].decimals);
+          drawChart();
+        });
+      });
+
+      el.greekOutputsGrid.innerHTML = GREEK_KEYS.map(gk => {
+        const m = OUTPUT_METRICS[gk];
+        return `<button data-greek-y="${gk}" class="greek-pill ${state.yMetric === gk ? 'active' : ''}">${m.name}</button>`;
+      }).join('');
+      el.greekOutputsGrid.querySelectorAll('[data-greek-y]').forEach(b => b.addEventListener('click', () => setOutputMetric(b.dataset.greekY)));
+    }
+
+    function syncUI() {
+      el.btnCall.className = state.type === 'call' ? 'active-call' : '';
+      el.btnPut.className = state.type === 'put' ? 'active-put' : '';
+      el.btnLong.className = state.side === 'long' ? 'active-long' : '';
+      el.btnShort.className = state.side === 'short' ? 'active-short' : '';
+
+      el.chkBaseline.checked = state.showBaseline;
+      el.chkExpiry.checked = state.showExpiry;
+      el.chkLockY.checked = state.lockY;
+
+      const xMeta = INPUT_VARS[state.xVar], yMeta = OUTPUT_METRICS[state.yMetric];
+      el.chartTitleBadge.textContent = `${xMeta.short} (输入 X) → ${yMeta.short} (输出 Y)`;
+      el.btnSwapXY.disabled = !(yMeta.varKey && xMeta.canBeY);
+
+      const showExpiryOpt = getSolvedVar() === 'V' && state.xVar === 'S' && (state.yMetric === 'price' || state.yMetric === 'pnl');
+      el.wrapExpiry.classList.toggle('hidden', !showExpiryOpt);
+
+      renderVariablesBoard();
+
+      el.probeSlider.min = state.xRange.min; el.probeSlider.max = state.xRange.max;
+      el.probeSlider.step = (state.xRange.max - state.xRange.min) / 200;
+      state.probeX = clamp(state.probeX, state.xRange.min, state.xRange.max);
+      el.probeSlider.value = state.probeX;
+      el.xRangeMin.value = fmtNum(state.xRange.min, xMeta.decimals === 0 ? 0 : 1);
+      el.xRangeMax.value = fmtNum(state.xRange.max, xMeta.decimals === 0 ? 0 : 1);
+      el.baselinePriceDisplay.textContent = fmtNum(state.baselinePrice, 3);
+      drawChart();
+    }
+
+    function pickFallbackX(ex) { return ['sigma', 'S', 'T', 'V', 'K'].find(k => k !== ex) || 'S'; }
+
+    function setInputVar(newX) {
+      if (newX === state.xVar) return;
+      const prevSolved = getSolvedVar();
+      state.params[state.xVar] = state.probeX;
+      syncConsistentParams(state.params, prevSolved); syncConsistentParams(state.baselineParams, prevSolved);
+      if (OUTPUT_METRICS[state.yMetric].varKey === newX) {
+        const oldXMeta = INPUT_VARS[state.xVar];
+        state.yMetric = oldXMeta.canBeY ? oldXMeta.metricKey : (newX === 'V' ? 'sigma' : 'price');
+      }
+      state.xVar = newX; updateBaselinePrice();
+      state.xRange = getDefaultRangeFor(newX); state.probeX = clamp(state.params[newX], state.xRange.min, state.xRange.max);
+      refreshLockedYBounds(); syncUI();
+    }
+
+    function setOutputMetric(newY) {
+      if (newY === state.yMetric) return;
+      const prevSolved = getSolvedVar();
+      state.params[state.xVar] = state.probeX;
+      syncConsistentParams(state.params, prevSolved); syncConsistentParams(state.baselineParams, prevSolved);
+      const newYVar = OUTPUT_METRICS[newY].varKey, prevYVar = OUTPUT_METRICS[state.yMetric].varKey;
+      state.yMetric = newY;
+      if (newYVar && state.xVar === newYVar) {
+        const nextX = (prevYVar && prevYVar !== newYVar) ? prevYVar : pickFallbackX(newYVar);
+        state.xVar = nextX; state.xRange = getDefaultRangeFor(nextX); state.probeX = clamp(state.params[nextX], state.xRange.min, state.xRange.max);
+      }
+      updateBaselinePrice(); refreshLockedYBounds(); syncUI();
+    }
+
+    el.btnSwapXY.addEventListener('click', () => {
+      const yVar = OUTPUT_METRICS[state.yMetric].varKey, xMeta = INPUT_VARS[state.xVar];
+      if (!yVar || !xMeta.canBeY) return;
+      const prevSolved = getSolvedVar();
+      state.params[state.xVar] = state.probeX;
+      syncConsistentParams(state.params, prevSolved); syncConsistentParams(state.baselineParams, prevSolved);
+      state.xVar = yVar; state.yMetric = xMeta.metricKey;
+      updateBaselinePrice(); state.xRange = getDefaultRangeFor(state.xVar); state.probeX = clamp(state.params[state.xVar], state.xRange.min, state.xRange.max);
+      refreshLockedYBounds(); syncUI();
+    });
+
+    el.btnCall.addEventListener('click', () => { state.type = 'call'; if (getSolvedVar() === 'V') { syncConsistentParams(state.params, 'V'); syncConsistentParams(state.baselineParams, 'V'); } updateBaselinePrice(); refreshLockedYBounds(); syncUI(); });
+    el.btnPut.addEventListener('click', () => { state.type = 'put'; if (getSolvedVar() === 'V') { syncConsistentParams(state.params, 'V'); syncConsistentParams(state.baselineParams, 'V'); } updateBaselinePrice(); refreshLockedYBounds(); syncUI(); });
+    el.btnLong.addEventListener('click', () => { state.side = 'long'; refreshLockedYBounds(); syncUI(); });
+    el.btnShort.addEventListener('click', () => { state.side = 'short'; refreshLockedYBounds(); syncUI(); });
+    el.btnTheme.addEventListener('click', () => { document.documentElement.classList.toggle('light'); drawChart(); });
+    el.btnReset.addEventListener('click', () => { try { localStorage.removeItem(STORAGE_KEY); } catch (e) {} applyPreset('qqq_put_strike'); });
+
+    el.btnLockBaseline.addEventListener('click', () => {
+      state.baselineParams = { ...state.params }; updateBaselinePrice(); refreshLockedYBounds();
+      el.baselinePriceDisplay.textContent = fmtNum(state.baselinePrice, 3); drawChart();
+    });
+    el.chkBaseline.addEventListener('change', e => { state.showBaseline = e.target.checked; drawChart(); });
+    el.chkExpiry.addEventListener('change', e => { state.showExpiry = e.target.checked; drawChart(); });
+    el.chkLockY.addEventListener('change', e => { state.lockY = e.target.checked; if (state.lockY) refreshLockedYBounds(); drawChart(); });
+
+    function onRangeEdit() {
+      const mn = parseFloat(el.xRangeMin.value), mx = parseFloat(el.xRangeMax.value);
+      if (!Number.isFinite(mn) || !Number.isFinite(mx) || mx <= mn) return;
+      if ((state.xVar === 'S' || state.xVar === 'K' || state.xVar === 'V') && mn <= 0) return;
+      if ((state.xVar === 'T' || state.xVar === 'sigma') && mn < 0) return;
+      state.xRange = { min: mn, max: mx }; state.probeX = clamp(state.probeX, mn, mx);
+      el.probeSlider.min = mn; el.probeSlider.max = mx; el.probeSlider.step = (mx - mn) / 200; el.probeSlider.value = state.probeX;
+      refreshLockedYBounds(); drawChart();
+    }
+    el.xRangeMin.addEventListener('change', onRangeEdit);
+    el.xRangeMax.addEventListener('change', onRangeEdit);
+    el.probeSlider.addEventListener('input', e => { state.probeX = parseFloat(e.target.value); drawChart(); });
+
+    function updateProbeFromPointer(clientX) {
+      const rect = el.canvas.getBoundingClientRect();
+      const frac = clamp((clientX - rect.left - chartLayout.padL) / Math.max(1, chartLayout.plotW), 0, 1);
+      state.probeX = state.xRange.min + frac * (state.xRange.max - state.xRange.min);
+      el.probeSlider.value = state.probeX; drawChart();
+    }
+    el.canvas.addEventListener('pointerdown', e => { state.isDraggingCanvas = true; el.canvas.setPointerCapture(e.pointerId); updateProbeFromPointer(e.clientX); });
+    el.canvas.addEventListener('pointermove', e => { if (state.isDraggingCanvas || e.pointerType === 'mouse') updateProbeFromPointer(e.clientX); });
+    el.canvas.addEventListener('pointerup', () => { state.isDraggingCanvas = false; });
+
+    const PRESETS = {
+      qqq_put_strike: { type: 'put', side: 'long', xVar: 'sigma', yMetric: 'K', params: { S: 520, K: 514, T: 3, sigma: 25, r: 4.3, q: 0.6, V: 2.4 }, xRange: { min: 10, max: 60 }, probeX: 25 },
+      S_to_price:     { type: 'call', side: 'long', xVar: 'S', yMetric: 'price', params: { ...DEFAULT_PARAMS } },
+      V_to_sigma:     { type: 'call', side: 'long', xVar: 'V', yMetric: 'sigma', params: { ...DEFAULT_PARAMS } },
+      S_to_pnl:       { type: 'call', side: 'long', xVar: 'S', yMetric: 'pnl',   params: { ...DEFAULT_PARAMS } },
+      S_to_delta:     { type: 'call', side: 'long', xVar: 'S', yMetric: 'delta', params: { ...DEFAULT_PARAMS } },
+      sigma_to_T:     { type: 'put', side: 'long', xVar: 'sigma', yMetric: 'T', params: { S: 520, K: 510, T: 3, sigma: 25, r: 4.3, q: 0.6, V: 2.4 }, xRange: { min: 15, max: 60 }, probeX: 25 }
+    };
+
+    function applyPreset(name) {
+      const cfg = PRESETS[name]; if (!cfg) return;
+      state.type = cfg.type; state.side = cfg.side; state.xVar = cfg.xVar; state.yMetric = cfg.yMetric;
+      state.params = { ...cfg.params }; state.baselineParams = { ...cfg.params };
+      syncConsistentParams(state.params, getSolvedVar()); syncConsistentParams(state.baselineParams, getSolvedVar());
+      updateBaselinePrice();
+      state.xRange = cfg.xRange ? { ...cfg.xRange } : getDefaultRangeFor(state.xVar);
+      state.probeX = cfg.probeX !== undefined ? cfg.probeX : clamp(state.params[state.xVar], state.xRange.min, state.xRange.max);
+      refreshLockedYBounds(); syncUI();
+    }
+
+    const STORAGE_KEY = 'option_curve_state_v2';
+    let isBooted = false;
+
+    function isValidParamsObj(obj) { return Boolean(obj && typeof obj === 'object' && Object.keys(INPUT_VARS).every(k => Number.isFinite(obj[k]))); }
+
+    function saveState() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify({
+          type: state.type, side: state.side, xVar: state.xVar, yMetric: state.yMetric,
+          params: state.params, baselineParams: state.baselineParams, baselinePrice: state.baselinePrice,
+          xRange: state.xRange, probeX: state.probeX,
+          showBaseline: state.showBaseline, showExpiry: state.showExpiry, lockY: state.lockY,
+          theme: document.documentElement.classList.contains('light') ? 'light' : 'dark'
+        }));
+      } catch (e) {}
+    }
+
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY); if (!raw) return false;
+        const data = JSON.parse(raw); if (!data || typeof data !== 'object') return false;
+        if ((data.type !== 'call' && data.type !== 'put') || (data.side !== 'long' && data.side !== 'short')) return false;
+        if (!INPUT_VARS[data.xVar] || !OUTPUT_METRICS[data.yMetric]) return false;
+        if (!isValidParamsObj(data.params) || !isValidParamsObj(data.baselineParams)) return false;
+        if (!data.xRange || !Number.isFinite(data.xRange.min) || !Number.isFinite(data.xRange.max) || data.xRange.max <= data.xRange.min) return false;
+
+        state.type = data.type; state.side = data.side; state.xVar = data.xVar; state.yMetric = data.yMetric;
+        state.params = { ...data.params }; state.baselineParams = { ...data.baselineParams };
+        state.baselinePrice = Number.isFinite(data.baselinePrice) ? data.baselinePrice : state.baselineParams.V;
+        state.xRange = { min: data.xRange.min, max: data.xRange.max };
+        state.probeX = Number.isFinite(data.probeX) ? clamp(data.probeX, state.xRange.min, state.xRange.max) : state.xRange.min;
+        state.showBaseline = typeof data.showBaseline === 'boolean' ? data.showBaseline : true;
+        state.showExpiry = typeof data.showExpiry === 'boolean' ? data.showExpiry : true;
+        state.lockY = typeof data.lockY === 'boolean' ? data.lockY : false;
+        if (data.theme === 'light') document.documentElement.classList.add('light');
+        else if (data.theme === 'dark') document.documentElement.classList.remove('light');
+
+        const yVar = OUTPUT_METRICS[state.yMetric].varKey;
+        if (yVar && state.xVar === yVar) state.xVar = pickFallbackX(yVar);
+        return true;
+      } catch (e) { return false; }
+    }
+
+    document.querySelectorAll('.preset-btn').forEach(btn => btn.addEventListener('click', () => applyPreset(btn.dataset.preset)));
+    new ResizeObserver(drawChart).observe(el.canvas.parentElement);
+
+    if (loadState()) {
+      updateBaselinePrice(); refreshLockedYBounds(); syncUI();
+    } else {
+      applyPreset('qqq_put_strike');
+    }
+    isBooted = true;
+  </script>
+</body>
+</html>
